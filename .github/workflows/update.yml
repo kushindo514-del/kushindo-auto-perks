@@ -6,16 +6,21 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
-  group: kushindo-perks-image
+  group: kushindo-perks-pages
   cancel-in-progress: true
 
 jobs:
-  update-image:
+  build-and-deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -32,16 +37,25 @@ jobs:
         env:
           TORN_API_KEY: ${{ secrets.TORN_API_KEY }}
           TORN_FACTION_ID: "16247"
-        run: python generate.py
-
-      - name: Publish updated image
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add perks.png
-          if git diff --cached --quiet; then
-            echo "Image unchanged; no commit needed."
-          else
-            git commit -m "Update faction perks image"
-            git push
-          fi
+          python generate.py
+          mkdir -p public
+          cp perks.png public/perks.png
+          cat > public/index.html <<'EOF'
+          <!doctype html>
+          <html lang="en">
+          <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kushindo Faction Perks</title></head>
+          <body style="margin:0;background:#0d0b10;display:flex;justify-content:center">
+          <img src="perks.png" alt="Kushindo faction perks" style="display:block;width:100%;max-width:1200px;height:auto">
+          </body>
+          </html>
+          EOF
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: Deploy image
+        id: deployment
+        uses: actions/deploy-pages@v4
