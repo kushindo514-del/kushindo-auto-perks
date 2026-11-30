@@ -44,9 +44,14 @@ jobs:
           cat > public/index.html <<'EOF'
           <!doctype html>
           <html lang="en">
-          <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kushindo Faction Perks</title></head>
-          <body style="margin:0;background:#0d0b10;display:flex;justify-content:center">
-          <img src="perks.png" alt="Kushindo faction perks" style="display:block;width:100%;max-width:1200px;height:auto">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="theme-color" content="transparent">
+            <title>Kushindo Faction Perks</title>
+          </head>
+          <body style="margin:0;padding:0;background:transparent">
+            <img src="perks.png" alt="Kushindo faction perks" style="display:block;width:100%;height:auto;background:transparent">
           </body>
           </html>
           EOF
