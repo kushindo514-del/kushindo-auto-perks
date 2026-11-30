@@ -17,7 +17,6 @@ GOLD = "#d7b45a"
 PURPLE = "#b58bd1"
 WHITE = "#f5f0f7"
 MUTED = "#aa9eaf"
-GREEN = "#9dcc9d"
 
 def font(size, bold=False):
     candidates = [
@@ -44,21 +43,10 @@ def get_api_data():
     upgrades = data.get("upgrades")
     if not isinstance(upgrades, dict):
         raise RuntimeError("Unexpected Torn API response: 'upgrades' object is missing.")
-    return upgrades
-
-def label_for(obj):
-    for key in ("name", "title", "branch", "upgrade"):
-        value = obj.get(key)
-        if isinstance(value, str) and value.strip():
-            return value.strip()
-    return None
-
-def level_for(obj):
-    for key in ("level", "current_level", "rank"):
-        value = obj.get(key)
-        if isinstance(value, (int, float, str)) and str(value).strip():
-            return str(value)
-    return None
+    state = data.get("state")
+    if state not in ("peace", "war"):
+        raise RuntimeError(f"Unexpected faction upgrade state: {state!r}")
+    return upgrades, state
 
 def collect_entries(node, found=None, depth=0):
     if found is None:
@@ -69,56 +57,59 @@ def collect_entries(node, found=None, depth=0):
         for item in node:
             collect_entries(item, found, depth + 1)
     elif isinstance(node, dict):
-        name = label_for(node)
-        level = level_for(node)
-        if name and level is not None:
-            found.append((name, level))
+        name = node.get("name")
+        level = node.get("level")
+        if isinstance(name, str) and isinstance(level, (int, float, str)):
+            found.append((name.strip(), str(level)))
         else:
             for value in node.values():
                 if isinstance(value, (dict, list)):
                     collect_entries(value, found, depth + 1)
     return found
 
-def nice_category(key):
-    return {
-        "core": "CORE UPGRADES",
-        "peace": "PEACE TREE",
-        "war": "WAR TREE",
-    }.get(key.lower(), key.replace("_", " ").upper())
-
-def build_sections(upgrades):
+def build_sections(upgrades, state):
     sections = []
-    for key in ("core", "peace", "war"):
-        value = upgrades.get(key, [] if key != "core" else {})
-        entries = collect_entries(value)
-        # Remove duplicate name/level pairs while preserving API order.
-        entries = list(dict.fromkeys(entries))
+
+    core = upgrades.get("core", {})
+    core_entries = collect_entries(core.get("upgrades", []) if isinstance(core, dict) else core)
+    core_entries = list(dict.fromkeys(core_entries))
+    if core_entries:
+        sections.append(("CORE UPGRADES", core_entries))
+
+    # Only show the currently active loadout, not both Peace and War simultaneously.
+    active_branches = upgrades.get(state, [])
+    if not isinstance(active_branches, list):
+        raise RuntimeError(f"Unexpected '{state}' branch format in Torn API response.")
+
+    for branch in active_branches:
+        if not isinstance(branch, dict):
+            continue
+        branch_name = branch.get("name", f"{state.title()} branch")
+        entries = list(dict.fromkeys(collect_entries(branch.get("upgrades", []))))
         if entries:
-            sections.append((nice_category(key), entries))
+            sections.append((f"{str(branch_name).upper()}  |  {state.upper()} ACTIVE", entries))
+
     if not sections:
-        raise RuntimeError("No named upgrade levels found in Torn API response; refusing to publish an empty image.")
+        raise RuntimeError("No active upgrade levels found in Torn API response; refusing to publish an empty image.")
     return sections
 
-def draw_image(sections):
+def draw_image(sections, state):
     width = 1200
     margin = 64
     section_gap = 22
     row_h = 43
-    header_h = 78
-    footer_h = 76
     total_rows = sum(len(entries) for _, entries in sections)
-    height = max(700, 250 + len(sections) * (header_h + 22) + total_rows * row_h + footer_h)
+    height = max(650, 250 + len(sections) * 84 + total_rows * row_h + 76)
     height = min(height, 2200)
 
     img = Image.new("RGB", (width, height), BG)
     d = ImageDraw.Draw(img)
 
-    # restrained gold and violet accents
     d.rectangle((0, 0, width, 12), fill=GOLD)
     d.text((margin, 48), "KUSHINDO", font=font(54, True), fill=GOLD)
     d.text((margin + 4, 112), "FACTION PERKS", font=font(25, True), fill=PURPLE)
-    d.text((width - margin, 70), "EMPTY HEART. CLEAR MIND. BOUNDLESS SPIRIT.",
-           font=font(15, True), fill=MUTED, anchor="ra")
+    d.text((width - margin, 70), f"{state.upper()} LOADOUT  |  LIVE UPGRADES",
+           font=font(18, True), fill=MUTED, anchor="ra")
     d.line((margin, 166, width - margin, 166), fill="#493654", width=2)
 
     y = 194
@@ -130,7 +121,10 @@ def draw_image(sections):
                             radius=18, fill=PANEL_ALT)
         d.rectangle((margin, y + 38, width - margin, y + 58), fill=PANEL_ALT)
         d.rectangle((margin, y, margin + 8, y + 58), fill=GOLD)
-        d.text((margin + 28, y + 15), section_name, font=font(22, True), fill=PURPLE)
+        title = section_name
+        while d.textbbox((0, 0), title, font=font(19, True))[2] > width - 2 * margin - 60:
+            title = title[:-4] + "..."
+        d.text((margin + 28, y + 17), title, font=font(19, True), fill=PURPLE)
 
         row_y = y + 67
         for index, (name, level) in enumerate(entries):
@@ -150,18 +144,18 @@ def draw_image(sections):
 
     updated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     d.line((margin, height - 76, width - margin, height - 76), fill="#493654", width=2)
-    d.text((margin, height - 55), "KUSHINDO  |  ACTIVE FACTION UPGRADES",
+    d.text((margin, height - 55), "KUSHINDO  |  CURRENT FACTION UPGRADES",
            font=font(15, True), fill=MUTED)
     d.text((width - margin, height - 55), f"UPDATED {updated}",
            font=font(15, True), fill=GOLD, anchor="ra")
 
     img.save(OUTPUT, "PNG", optimize=True)
-    print(f"Generated {OUTPUT} ({width}x{height}) with {sum(len(x[1]) for x in sections)} perk entries.")
+    print(f"Generated {OUTPUT} ({width}x{height}) with {sum(len(x[1]) for x in sections)} active perk entries.")
 
 def main():
-    upgrades = get_api_data()
-    sections = build_sections(upgrades)
-    draw_image(sections)
+    upgrades, state = get_api_data()
+    sections = build_sections(upgrades, state)
+    draw_image(sections, state)
 
 if __name__ == "__main__":
     try:
