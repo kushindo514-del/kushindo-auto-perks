@@ -6,15 +6,14 @@ from urllib.parse import urlencode
 import requests
 from PIL import Image, ImageDraw, ImageFont
 
-FACTION_ID = os.getenv("TORN_FACTION_ID", "16247")
 API_KEY = os.getenv("TORN_API_KEY")
 OUTPUT = "perks.png"
 
 GOLD = (215, 180, 90, 255)
 PURPLE = (181, 139, 209, 255)
-WHITE = (247, 242, 249, 255)
-MUTED = (205, 190, 214, 230)
-LINE = (181, 139, 209, 115)
+WHITE = (250, 247, 251, 255)
+MUTED = (220, 207, 226, 240)
+LINE = (181, 139, 209, 150)
 
 
 def font(size, bold=False):
@@ -43,15 +42,13 @@ def get_api_data():
     if not API_KEY:
         raise RuntimeError("Missing TORN_API_KEY secret.")
     data = api_get("upgrades")
-    upgrades = data.get("upgrades")
-    state = data.get("state")
+    upgrades, state = data.get("upgrades"), data.get("state")
     if not isinstance(upgrades, dict) or state not in ("peace", "war"):
         raise RuntimeError("Unexpected Torn faction upgrades response.")
     return upgrades, state
 
 
 def get_faction_details():
-    # Optional: the image still builds if the API key only has Upgrades permission.
     try:
         data = api_get("basic")
         faction = data.get("basic", data.get("faction", data))
@@ -97,15 +94,11 @@ def collect_entries(node, found=None, depth=0):
 
 
 def build_sections(upgrades, state):
-    sections = []
-    core = upgrades.get("core", {})
-    core_entries = collect_entries(core.get("upgrades", []) if isinstance(core, dict) else core)
-    if core_entries:
-        sections.append(("CORE PERKS", list(dict.fromkeys(core_entries))))
-
+    # Deliberately exclude core upgrades: show only the active Peace or War branch.
     branches = upgrades.get(state, [])
     if not isinstance(branches, list):
         raise RuntimeError(f"Unexpected {state} upgrade branch format.")
+    sections = []
     for branch in branches:
         if not isinstance(branch, dict):
             continue
@@ -113,15 +106,13 @@ def build_sections(upgrades, state):
         entries = list(dict.fromkeys(collect_entries(branch.get("upgrades", []))))
         if entries:
             sections.append((title, entries))
-
     if not sections:
-        raise RuntimeError("No faction upgrades found; refusing to publish an empty image.")
+        raise RuntimeError(f"No {state} branch upgrades found; refusing to publish an empty image.")
     return sections
 
 
 def split_columns(sections):
-    columns = [[], []]
-    heights = [0, 0]
+    columns, heights = [[], []], [0, 0]
     for title, entries in sections:
         target = 0 if heights[0] <= heights[1] else 1
         columns[target].append((title, entries))
@@ -130,75 +121,65 @@ def split_columns(sections):
 
 
 def draw_image(sections, state, details):
-    width = 1500
-    margin = 90
-    gap = 100
+    width = 1800
+    margin = 105
+    gap = 110
     col_w = (width - 2 * margin - gap) // 2
-    row_h = 57
-    heading_h = 62
-    section_gap = 34
+    row_h = 88
+    heading_h = 86
+    section_gap = 42
     columns = split_columns(sections)
+    col_heights = [
+        sum(heading_h + len(entries) * row_h + section_gap for _, entries in col)
+        for col in columns
+    ]
+    header_h = 440
+    footer_h = 125
+    height = header_h + max(col_heights, default=0) + footer_h + 35
 
-    col_heights = []
-    for column in columns:
-        h = sum(heading_h + len(entries) * row_h + section_gap for _, entries in column)
-        col_heights.append(h)
-    content_h = max(col_heights) if any(col_heights) else 0
-    header_h = 360
-    footer_h = 110
-    height = header_h + content_h + footer_h + 35
-
-    # Every pixel begins fully transparent; only text, rules and accents are drawn.
+    # Fully transparent RGBA canvas. No background, panels, or hidden matte.
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
-    # Brand header
-    d.rounded_rectangle((margin, 42, margin + 94, 51), radius=4, fill=GOLD)
-    d.text((width // 2, 58), "KUSHINDO", font=font(86, True), fill=GOLD, anchor="ma")
-    d.text((width // 2, 165), "EMPTY HEART  •  CLEAR MIND  •  BOUNDLESS SPIRIT",
-           font=font(21, True), fill=PURPLE, anchor="ma")
-    d.text((width // 2, 218), f"{state.upper()} MODE", font=font(32, True),
+    d.rounded_rectangle((margin, 44, margin + 118, 55), radius=5, fill=GOLD)
+    d.text((width // 2, 62), "KUSHINDO", font=font(112, True), fill=GOLD, anchor="ma")
+    d.text((width // 2, 195), "EMPTY HEART  •  CLEAR MIND  •  BOUNDLESS SPIRIT",
+           font=font(27, True), fill=PURPLE, anchor="ma")
+    d.text((width // 2, 260), f"{state.upper()} MODE", font=font(43, True),
            fill=WHITE, anchor="ma")
 
-    info = []
-    if details.get("respect"):
-        info.append(details["respect"])
-    if details.get("rank"):
-        info.append(details["rank"])
+    info = [details[k] for k in ("respect", "rank") if details.get(k)]
     if info:
-        d.text((width // 2, 275), "   •   ".join(info), font=font(24, True),
+        d.text((width // 2, 330), "   •   ".join(info), font=font(31, True),
                fill=GOLD, anchor="ma")
-    d.line((margin, header_h - 8, width - margin, header_h - 8), fill=LINE, width=2)
+    d.line((margin, header_h - 10, width - margin, header_h - 10), fill=LINE, width=3)
 
-    # Two clean columns, no filled cards or background panels.
     for col_index, column in enumerate(columns):
         x = margin if col_index == 0 else margin + col_w + gap
-        y = header_h + 18
+        y = header_h + 24
         for title, entries in column:
-            d.rounded_rectangle((x, y + 7, x + 7, y + 37), radius=3, fill=GOLD)
-            d.text((x + 24, y), title, font=font(27, True), fill=PURPLE)
+            d.rounded_rectangle((x, y + 8, x + 9, y + 47), radius=4, fill=GOLD)
+            d.text((x + 28, y), title, font=font(37, True), fill=PURPLE)
             y += heading_h
-
             for name, level in entries:
-                d.text((x + 24, y + 8), name, font=font(22, True), fill=WHITE)
-                level_text = f"LVL {level}"
-                d.text((x + col_w - 8, y + 8), level_text,
-                       font=font(20, True), fill=GOLD, anchor="ra")
-                d.line((x + 24, y + row_h - 3, x + col_w - 8, y + row_h - 3),
-                       fill=LINE, width=1)
+                d.text((x + 28, y + 12), name, font=font(32, True), fill=WHITE)
+                d.text((x + col_w - 10, y + 12), f"LVL {level}",
+                       font=font(29, True), fill=GOLD, anchor="ra")
+                d.line((x + 28, y + row_h - 4, x + col_w - 10, y + row_h - 4),
+                       fill=LINE, width=2)
                 y += row_h
             y += section_gap
 
-    footer_y = height - 75
-    d.line((margin, footer_y - 22, width - margin, footer_y - 22), fill=LINE, width=1)
-    d.text((margin, footer_y), "KUSHINDO  /  FACTION UPGRADES",
-           font=font(16, True), fill=MUTED)
+    footer_y = height - 86
+    d.line((margin, footer_y - 26, width - margin, footer_y - 26), fill=LINE, width=2)
+    d.text((margin, footer_y), "KUSHINDO  /  ACTIVE FACTION PERKS",
+           font=font(20, True), fill=MUTED)
     stamp = datetime.now(timezone.utc).strftime("UPDATED  %Y-%m-%d  %H:%M UTC")
-    d.text((width - margin, footer_y), stamp, font=font(16, True),
+    d.text((width - margin, footer_y), stamp, font=font(20, True),
            fill=GOLD, anchor="ra")
 
     img.save(OUTPUT, "PNG", optimize=True)
-    print(f"Created {OUTPUT}: {width}x{height}, transparent RGBA canvas.")
+    print(f"Created {OUTPUT}: {width}x{height}, RGBA transparent; core perks excluded.")
 
 
 def main():
