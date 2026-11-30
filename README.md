@@ -1,13 +1,13 @@
 # Kushindo Auto-Perks
 
-Automatically generates a purple-and-gold PNG showing Kushindo's current faction upgrades.
+Automatically generates a purple-and-gold PNG showing Kushindo's current faction upgrades and publishes it at a stable GitHub Pages URL.
 
 ## What it does
 
 - Reads the faction upgrade tree from Torn API v2.
 - Generates `perks.png`.
 - Runs every 15 minutes through GitHub Actions.
-- Commits the refreshed image to this repository, keeping the image path stable.
+- Deploys the latest image to GitHub Pages without creating a new Git commit every 15 minutes.
 
 ## One-time setup
 
@@ -15,26 +15,27 @@ Automatically generates a purple-and-gold PNG showing Kushindo's current faction
 2. In this GitHub repository, open **Settings → Secrets and variables → Actions**.
 3. Select **New repository secret**.
 4. Set the name to `TORN_API_KEY` and paste your Torn API key as the value.
-5. Open **Actions** and enable workflows if GitHub asks.
-6. Open **Update Kushindo faction perks image** and click **Run workflow** for the first update.
+5. Open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**.
+6. Open **Actions** and enable workflows if GitHub asks.
+7. Open **Actions → Update Kushindo faction perks image** and click **Run workflow** for the first update.
 
-The faction ID is currently set to `16247` (Kushindo).
+The faction ID is set to `16247` (Kushindo).
 
 ## Image URL for Torn
 
-Use this image URL in the faction description:
+Once the first workflow run succeeds, use:
 
 ```
-https://raw.githubusercontent.com/kushindo514-del/kushindo-auto-perks/main/perks.png
+https://kushindo514-del.github.io/kushindo-auto-perks/perks.png
 ```
 
-The URL remains the same while the image file is replaced on each successful run. GitHub's raw-content CDN and Torn's image cache may take a short time to show a newly published version.
+The URL remains stable while GitHub Pages replaces the published image on each successful run. CDN caching may delay the visible refresh briefly.
 
-## API key and data handling
+## API key and permissions
 
-The Torn API key is stored as a GitHub Actions repository secret. It is not written to the generated image or committed to the repository. The workflow only requests the faction upgrades endpoint and publishes the resulting public image.
+The Torn API key is stored as a GitHub Actions repository secret. It is not written to the generated image or committed to the repository. The workflow only reads the faction upgrades endpoint and publishes the resulting image.
 
-The Torn API is read-only. This project does not edit the faction description or perform actions inside Torn.
+Use a Torn API key with **Minimal Access** and the **Faction → Upgrades** selection. The Torn API is read-only; this project does not edit your faction description or perform actions inside Torn.
 
 ## Schedule
 
