@@ -1,0 +1,47 @@
+name: Update Kushindo faction perks image
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kushindo-perks-image
+  cancel-in-progress: true
+
+jobs:
+  update-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate current faction perks image
+        env:
+          TORN_API_KEY: ${{ secrets.TORN_API_KEY }}
+          TORN_FACTION_ID: "16247"
+        run: python generate.py
+
+      - name: Publish updated image
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add perks.png
+          if git diff --cached --quiet; then
+            echo "Image unchanged; no commit needed."
+          else
+            git commit -m "Update faction perks image"
+            git push
+          fi
