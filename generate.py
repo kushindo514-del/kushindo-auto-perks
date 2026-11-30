@@ -94,7 +94,7 @@ def collect_entries(node, found=None, depth=0):
 
 
 def build_sections(upgrades, state):
-    # Deliberately exclude core upgrades: show only the active Peace or War branch.
+    # Show only the currently active Peace or War branch; never include core perks.
     branches = upgrades.get(state, [])
     if not isinstance(branches, list):
         raise RuntimeError(f"Unexpected {state} upgrade branch format.")
@@ -120,37 +120,48 @@ def split_columns(sections):
     return columns
 
 
+def fit_font(draw, text, max_width, start_size, bold=True, min_size=25):
+    size = start_size
+    while size > min_size:
+        f = font(size, bold)
+        if draw.textbbox((0, 0), text, font=f)[2] <= max_width:
+            return f
+        size -= 1
+    return font(min_size, bold)
+
+
 def draw_image(sections, state, details):
+    # Keep the same overall image width; increase typography, not the canvas.
     width = 1800
     margin = 105
     gap = 110
     col_w = (width - 2 * margin - gap) // 2
-    row_h = 88
-    heading_h = 86
-    section_gap = 42
+    row_h = 104
+    heading_h = 96
+    section_gap = 48
     columns = split_columns(sections)
     col_heights = [
         sum(heading_h + len(entries) * row_h + section_gap for _, entries in col)
         for col in columns
     ]
-    header_h = 440
-    footer_h = 125
+    header_h = 470
+    footer_h = 135
     height = header_h + max(col_heights, default=0) + footer_h + 35
 
-    # Fully transparent RGBA canvas. No background, panels, or hidden matte.
+    # Entire canvas is alpha=0. Only text, fine rules and accent marks are drawn.
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
-    d.rounded_rectangle((margin, 44, margin + 118, 55), radius=5, fill=GOLD)
-    d.text((width // 2, 62), "KUSHINDO", font=font(112, True), fill=GOLD, anchor="ma")
-    d.text((width // 2, 195), "EMPTY HEART  •  CLEAR MIND  •  BOUNDLESS SPIRIT",
-           font=font(27, True), fill=PURPLE, anchor="ma")
-    d.text((width // 2, 260), f"{state.upper()} MODE", font=font(43, True),
+    d.rounded_rectangle((margin, 45, margin + 120, 58), radius=6, fill=GOLD)
+    d.text((width // 2, 58), "KUSHINDO", font=font(126, True), fill=GOLD, anchor="ma")
+    d.text((width // 2, 205), "EMPTY HEART  •  CLEAR MIND  •  BOUNDLESS SPIRIT",
+           font=font(29, True), fill=PURPLE, anchor="ma")
+    d.text((width // 2, 276), f"{state.upper()} MODE", font=font(48, True),
            fill=WHITE, anchor="ma")
 
     info = [details[k] for k in ("respect", "rank") if details.get(k)]
     if info:
-        d.text((width // 2, 330), "   •   ".join(info), font=font(31, True),
+        d.text((width // 2, 350), "   •   ".join(info), font=font(35, True),
                fill=GOLD, anchor="ma")
     d.line((margin, header_h - 10, width - margin, header_h - 10), fill=LINE, width=3)
 
@@ -158,28 +169,33 @@ def draw_image(sections, state, details):
         x = margin if col_index == 0 else margin + col_w + gap
         y = header_h + 24
         for title, entries in column:
-            d.rounded_rectangle((x, y + 8, x + 9, y + 47), radius=4, fill=GOLD)
-            d.text((x + 28, y), title, font=font(37, True), fill=PURPLE)
+            d.rounded_rectangle((x, y + 8, x + 10, y + 52), radius=4, fill=GOLD)
+            d.text((x + 30, y), title, font=font(46, True), fill=PURPLE)
             y += heading_h
             for name, level in entries:
-                d.text((x + 28, y + 12), name, font=font(32, True), fill=WHITE)
-                d.text((x + col_w - 10, y + 12), f"LVL {level}",
-                       font=font(29, True), fill=GOLD, anchor="ra")
-                d.line((x + 28, y + row_h - 4, x + col_w - 10, y + row_h - 4),
+                level_text = f"LVL {level}"
+                level_font = font(34, True)
+                level_width = d.textbbox((0, 0), level_text, font=level_font)[2]
+                name_max = col_w - 70 - level_width - 32
+                name_font = fit_font(d, name, name_max, 43, True, 27)
+                d.text((x + 30, y + 12), name, font=name_font, fill=WHITE)
+                d.text((x + col_w - 10, y + 15), level_text,
+                       font=level_font, fill=GOLD, anchor="ra")
+                d.line((x + 30, y + row_h - 4, x + col_w - 10, y + row_h - 4),
                        fill=LINE, width=2)
                 y += row_h
             y += section_gap
 
-    footer_y = height - 86
-    d.line((margin, footer_y - 26, width - margin, footer_y - 26), fill=LINE, width=2)
+    footer_y = height - 90
+    d.line((margin, footer_y - 28, width - margin, footer_y - 28), fill=LINE, width=2)
     d.text((margin, footer_y), "KUSHINDO  /  ACTIVE FACTION PERKS",
-           font=font(20, True), fill=MUTED)
+           font=font(22, True), fill=MUTED)
     stamp = datetime.now(timezone.utc).strftime("UPDATED  %Y-%m-%d  %H:%M UTC")
-    d.text((width - margin, footer_y), stamp, font=font(20, True),
+    d.text((width - margin, footer_y), stamp, font=font(22, True),
            fill=GOLD, anchor="ra")
 
     img.save(OUTPUT, "PNG", optimize=True)
-    print(f"Created {OUTPUT}: {width}x{height}, RGBA transparent; core perks excluded.")
+    print(f"Created {OUTPUT}: {width}x{height}, transparent RGBA; larger text; core excluded.")
 
 
 def main():
