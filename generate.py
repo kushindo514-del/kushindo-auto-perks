@@ -131,71 +131,121 @@ def fit_font(draw, text, max_width, start_size, bold=True, min_size=25):
 
 
 def draw_image(sections, state, details):
-    # Keep the same overall image width; increase typography, not the canvas.
+    # Transparent dashboard: fixed width, readable type, clean outlined panels.
     width = 1800
     margin = 105
     gap = 110
     col_w = (width - 2 * margin - gap) // 2
-    row_h = 132
-    heading_h = 116
-    section_gap = 54
+    row_h = 138
+    heading_h = 126
+    section_gap = 42
+    panel_pad = 24
     columns = split_columns(sections)
     col_heights = [
-        sum(heading_h + len(entries) * row_h + section_gap for _, entries in col)
+        sum(heading_h + len(entries) * row_h + section_gap + panel_pad * 2
+            for _, entries in col)
         for col in columns
     ]
-    header_h = 470
-    footer_h = 135
-    height = header_h + max(col_heights, default=0) + footer_h + 35
+    header_h = 480
+    footer_h = 150
+    height = header_h + max(col_heights, default=0) + footer_h + 30
 
-    # Entire canvas is alpha=0. Only text, fine rules and accent marks are drawn.
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
-    d.rounded_rectangle((margin, 45, margin + 120, 58), radius=6, fill=GOLD)
-    d.text((width // 2, 58), "KUSHINDO", font=font(126, True), fill=GOLD, anchor="ma")
+    # Header identity and status.
+    d.rounded_rectangle((margin, 48, margin + 125, 62), radius=7, fill=GOLD)
+    d.rounded_rectangle((width - margin - 125, 48, width - margin, 62),
+                        radius=7, fill=PURPLE)
+    d.text((width // 2, 55), "KUSHINDO", font=font(126, True),
+           fill=GOLD, anchor="ma")
     d.text((width // 2, 205), "EMPTY HEART  •  CLEAR MIND  •  BOUNDLESS SPIRIT",
            font=font(29, True), fill=PURPLE, anchor="ma")
-    d.text((width // 2, 276), f"{state.upper()} MODE", font=font(48, True),
-           fill=WHITE, anchor="ma")
+
+    mode_text = f"{state.upper()} MODE"
+    mode_font = font(45, True)
+    mode_box = d.textbbox((0, 0), mode_text, font=mode_font)
+    mode_w = mode_box[2] - mode_box[0] + 72
+    mode_color = GOLD if state == "war" else PURPLE
+    mode_y = 270
+    d.rounded_rectangle((width // 2 - mode_w // 2, mode_y,
+                         width // 2 + mode_w // 2, mode_y + 70),
+                        radius=24, outline=mode_color, width=3)
+    d.ellipse((width // 2 - mode_w // 2 + 22, mode_y + 27,
+               width // 2 - mode_w // 2 + 38, mode_y + 43),
+              fill=mode_color)
+    d.text((width // 2 + 12, mode_y + 35), mode_text,
+           font=mode_font, fill=WHITE, anchor="mm")
 
     info = [details[k] for k in ("respect", "rank") if details.get(k)]
     if info:
-        d.text((width // 2, 350), "   •   ".join(info), font=font(35, True),
+        d.text((width // 2, 385), "   •   ".join(info), font=font(35, True),
                fill=GOLD, anchor="ma")
-    d.line((margin, header_h - 10, width - margin, header_h - 10), fill=LINE, width=3)
+    d.line((margin, header_h - 12, width - margin, header_h - 12),
+           fill=LINE, width=3)
+    d.line((margin + 190, header_h - 4, width - margin - 190, header_h - 4),
+           fill=(215, 180, 90, 105), width=2)
 
     for col_index, column in enumerate(columns):
         x = margin if col_index == 0 else margin + col_w + gap
-        y = header_h + 24
+        y = header_h + 22
         for title, entries in column:
-            d.rounded_rectangle((x, y + 8, x + 10, y + 52), radius=4, fill=GOLD)
-            d.text((x + 30, y), title, font=font(58, True), fill=PURPLE)
+            panel_top = y
+            panel_height = panel_pad * 2 + heading_h + len(entries) * row_h
+            d.rounded_rectangle(
+                (x, panel_top, x + col_w, panel_top + panel_height),
+                radius=22, outline=(181, 139, 209, 175), width=2
+            )
+            d.rounded_rectangle((x + 22, y + 22, x + 32, y + 73),
+                                radius=5, fill=GOLD)
+            title_font = fit_font(d, title, col_w - 92, 54, True, 36)
+            d.text((x + 52, y + 18), title, font=title_font, fill=PURPLE)
+            d.line((x + 24, y + 98, x + col_w - 24, y + 98),
+                   fill=LINE, width=2)
             y += heading_h
+
             for name, level in entries:
                 level_text = f"LVL {level}"
-                level_font = font(46, True)
-                level_width = d.textbbox((0, 0), level_text, font=level_font)[2]
-                name_max = col_w - 70 - level_width - 32
+                level_font = font(43, True)
+                level_bbox = d.textbbox((0, 0), level_text, font=level_font)
+                level_w = level_bbox[2] - level_bbox[0] + 28
+                pill_left = x + col_w - 24 - level_w
+                pill_top = y + 30
+                d.rounded_rectangle(
+                    (pill_left, pill_top, x + col_w - 24, pill_top + 58),
+                    radius=17, outline=(215, 180, 90, 210), width=2
+                )
+                name_max = pill_left - (x + 28) - 22
                 name_font = fit_font(d, name, name_max, 58, True, 36)
-                d.text((x + 30, y + 12), name, font=name_font, fill=WHITE)
-                d.text((x + col_w - 10, y + 15), level_text,
-                       font=level_font, fill=GOLD, anchor="ra")
-                d.line((x + 30, y + row_h - 4, x + col_w - 10, y + row_h - 4),
-                       fill=LINE, width=2)
+                d.text((x + 28, y + 28), name, font=name_font, fill=WHITE)
+                d.text((pill_left + level_w // 2, pill_top + 29), level_text,
+                       font=level_font, fill=GOLD, anchor="mm")
+                d.line((x + 28, y + row_h - 5, x + col_w - 28,
+                        y + row_h - 5), fill=(181, 139, 209, 105), width=2)
                 y += row_h
-            y += section_gap
 
-    footer_y = height - 90
-    d.line((margin, footer_y - 28, width - margin, footer_y - 28), fill=LINE, width=2)
-    d.text((margin, footer_y), "KUSHINDO  /  ACTIVE FACTION PERKS",
+            y = panel_top + panel_height + section_gap
+
+    footer_y = height - 92
+    d.line((margin, footer_y - 28, width - margin, footer_y - 28),
+           fill=LINE, width=2)
+    d.text((margin, footer_y), "KUSHINDO  /  LIVE FACTION UPGRADES",
            font=font(25, True), fill=MUTED)
     stamp = datetime.now(timezone.utc).strftime("UPDATED  %Y-%m-%d  %H:%M UTC")
-    d.text((width - margin, footer_y), stamp, font=font(22, True),
+    d.text((width - margin, footer_y), stamp, font=font(25, True),
            fill=GOLD, anchor="ra")
 
-    img.save(OUTPUT, "PNG", optimize=True)
-    print(f"Created {OUTPUT}: {width}x{height}, transparent RGBA; larger text; core excluded.")
+    # Write atomically and verify transparency before replacing the last good image.
+    temp_output = OUTPUT + ".tmp.png"
+    img.save(temp_output, "PNG", optimize=True)
+    with Image.open(temp_output) as check:
+        check.load()
+        if check.mode != "RGBA" or check.getchannel("A").getextrema()[0] != 0:
+            raise RuntimeError("Generated image failed transparent PNG validation.")
+        if check.width != width or check.height != height:
+            raise RuntimeError("Generated image dimensions failed validation.")
+    os.replace(temp_output, OUTPUT)
+    print(f"Created {OUTPUT}: {width}x{height}, transparent RGBA; polished dashboard; core excluded.")
 
 
 def main():
