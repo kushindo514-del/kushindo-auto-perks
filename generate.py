@@ -225,9 +225,16 @@ def draw_image(sections, state, details):
                 effect = effect.removeprefix("Faction:").strip()
                 effect_font = font(35, True)
                 effect_lines = wrap_text(d, effect, effect_font, col_w - 56)
-                for line_index, line in enumerate(effect_lines[:2]):
-                    d.text((x + 28, y + 30 + line_index * 40),
-                           line, font=effect_font, fill=GOLD)
+                effect_block = "\n".join(effect_lines[:2])
+                d.multiline_text(
+                    (x + col_w // 2, y + row_h // 2),
+                    effect_block,
+                    font=effect_font,
+                    fill=GOLD,
+                    anchor="mm",
+                    align="center",
+                    spacing=2,
+                )
 
                 d.line((x + 28, y + row_h - 5, x + col_w - 28,
                         y + row_h - 5), fill=(181, 139, 209, 105), width=2)
