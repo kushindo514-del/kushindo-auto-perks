@@ -83,9 +83,9 @@ def collect_entries(node, found=None, depth=0):
         for item in node:
             collect_entries(item, found, depth + 1)
     elif isinstance(node, dict):
-        name, level = node.get("name"), node.get("level")
-        if isinstance(name, str) and isinstance(level, (int, float, str)):
-            found.append((name.strip(), str(level)))
+        name, ability = node.get("name"), node.get("ability")
+        if isinstance(name, str) and isinstance(ability, str):
+            found.append((name.strip(), ability.strip()))
         else:
             for value in node.values():
                 if isinstance(value, (dict, list)):
@@ -136,7 +136,7 @@ def draw_image(sections, state, details):
     margin = 105
     gap = 110
     col_w = (width - 2 * margin - gap) // 2
-    row_h = 138
+    row_h = 154
     heading_h = 126
     section_gap = 42
     panel_pad = 24
@@ -204,22 +204,16 @@ def draw_image(sections, state, details):
                    fill=LINE, width=2)
             y += heading_h
 
-            for name, level in entries:
-                level_text = f"LVL {level}"
-                level_font = font(43, True)
-                level_bbox = d.textbbox((0, 0), level_text, font=level_font)
-                level_w = level_bbox[2] - level_bbox[0] + 28
-                pill_left = x + col_w - 24 - level_w
-                pill_top = y + 30
-                d.rounded_rectangle(
-                    (pill_left, pill_top, x + col_w - 24, pill_top + 58),
-                    radius=17, outline=(215, 180, 90, 210), width=2
-                )
-                name_max = pill_left - (x + 28) - 22
-                name_font = fit_font(d, name, name_max, 58, True, 36)
-                d.text((x + 28, y + 28), name, font=name_font, fill=WHITE)
-                d.text((pill_left + level_w // 2, pill_top + 29), level_text,
-                       font=level_font, fill=GOLD, anchor="mm")
+            for name, ability in entries:
+                name_font = fit_font(d, name, col_w - 56, 47, True, 34)
+                d.text((x + 28, y + 12), name, font=name_font, fill=WHITE)
+
+                # Torn's API supplies the effect text in the upgrade "ability" field.
+                # Display that actual effect (including its numeric percentages), not the level.
+                effect = ability or "Effect details unavailable"
+                effect_font = fit_font(d, effect, col_w - 56, 31, True, 22)
+                d.text((x + 28, y + 76), effect, font=effect_font, fill=GOLD)
+
                 d.line((x + 28, y + row_h - 5, x + col_w - 28,
                         y + row_h - 5), fill=(181, 139, 209, 105), width=2)
                 y += row_h
@@ -245,7 +239,7 @@ def draw_image(sections, state, details):
         if check.width != width or check.height != height:
             raise RuntimeError("Generated image dimensions failed validation.")
     os.replace(temp_output, OUTPUT)
-    print(f"Created {OUTPUT}: {width}x{height}, transparent RGBA; polished dashboard; core excluded.")
+    print(f"Created {OUTPUT}: {width}x{height}, transparent RGBA; numeric perk effects; core excluded.")
 
 
 def main():
