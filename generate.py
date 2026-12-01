@@ -136,9 +136,9 @@ def draw_image(sections, state, details):
     margin = 105
     gap = 110
     col_w = (width - 2 * margin - gap) // 2
-    row_h = 104
-    heading_h = 96
-    section_gap = 48
+    row_h = 132
+    heading_h = 116
+    section_gap = 54
     columns = split_columns(sections)
     col_heights = [
         sum(heading_h + len(entries) * row_h + section_gap for _, entries in col)
@@ -170,14 +170,14 @@ def draw_image(sections, state, details):
         y = header_h + 24
         for title, entries in column:
             d.rounded_rectangle((x, y + 8, x + 10, y + 52), radius=4, fill=GOLD)
-            d.text((x + 30, y), title, font=font(46, True), fill=PURPLE)
+            d.text((x + 30, y), title, font=font(58, True), fill=PURPLE)
             y += heading_h
             for name, level in entries:
                 level_text = f"LVL {level}"
-                level_font = font(34, True)
+                level_font = font(46, True)
                 level_width = d.textbbox((0, 0), level_text, font=level_font)[2]
                 name_max = col_w - 70 - level_width - 32
-                name_font = fit_font(d, name, name_max, 43, True, 27)
+                name_font = fit_font(d, name, name_max, 58, True, 36)
                 d.text((x + 30, y + 12), name, font=name_font, fill=WHITE)
                 d.text((x + col_w - 10, y + 15), level_text,
                        font=level_font, fill=GOLD, anchor="ra")
@@ -189,7 +189,7 @@ def draw_image(sections, state, details):
     footer_y = height - 90
     d.line((margin, footer_y - 28, width - margin, footer_y - 28), fill=LINE, width=2)
     d.text((margin, footer_y), "KUSHINDO  /  ACTIVE FACTION PERKS",
-           font=font(22, True), fill=MUTED)
+           font=font(25, True), fill=MUTED)
     stamp = datetime.now(timezone.utc).strftime("UPDATED  %Y-%m-%d  %H:%M UTC")
     d.text((width - margin, footer_y), stamp, font=font(22, True),
            fill=GOLD, anchor="ra")
