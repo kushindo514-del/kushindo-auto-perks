@@ -223,7 +223,7 @@ def draw_image(sections, state, details):
                 effect = ability or "Effect details unavailable"
                 effect = " ".join(effect.replace("\\r", " ").replace("\\n", " ").split())
                 effect = effect.removeprefix("Faction:").strip()
-                effect_font = fit_font(d, effect, col_w - 56, 50, True, 14)
+                effect_font = font(50, True)  # Uniform size: never shrink individual perk effects.
                 d.text(
                     (x + col_w // 2, y + row_h // 2),
                     effect,
