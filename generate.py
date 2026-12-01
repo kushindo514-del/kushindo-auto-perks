@@ -220,15 +220,13 @@ def draw_image(sections, state, details):
             y += heading_h
 
             for name, ability in entries:
-                # Keep the Faction label, but remove perk names and level labels.
+                # Display only the perk effect; omit faction prefix, perk name and level.
                 effect = ability or "Effect details unavailable"
                 effect = effect.removeprefix("Faction:").strip()
-                label_font = font(27, True)
-                effect_font = font(31, True)
-                d.text((x + 28, y + 13), "FACTION:", font=label_font, fill=PURPLE)
+                effect_font = font(35, True)
                 effect_lines = wrap_text(d, effect, effect_font, col_w - 56)
                 for line_index, line in enumerate(effect_lines[:2]):
-                    d.text((x + 28, y + 49 + line_index * 37),
+                    d.text((x + 28, y + 30 + line_index * 40),
                            line, font=effect_font, fill=GOLD)
 
                 d.line((x + 28, y + row_h - 5, x + col_w - 28,
