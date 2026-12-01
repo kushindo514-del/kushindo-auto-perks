@@ -130,13 +130,28 @@ def fit_font(draw, text, max_width, start_size, bold=True, min_size=25):
     return font(min_size, bold)
 
 
+def wrap_text(draw, text, fnt, max_width):
+    words = text.split()
+    lines, current = [], ""
+    for word in words:
+        candidate = f"{current} {word}".strip()
+        if current and draw.textbbox((0, 0), candidate, font=fnt)[2] > max_width:
+            lines.append(current)
+            current = word
+        else:
+            current = candidate
+    if current:
+        lines.append(current)
+    return lines
+
+
 def draw_image(sections, state, details):
     # Transparent dashboard: fixed width, readable type, clean outlined panels.
     width = 1800
     margin = 105
     gap = 110
     col_w = (width - 2 * margin - gap) // 2
-    row_h = 112
+    row_h = 132
     heading_h = 126
     section_gap = 42
     panel_pad = 24
@@ -205,10 +220,16 @@ def draw_image(sections, state, details):
             y += heading_h
 
             for name, ability in entries:
-                # Show only the actual effect from Torn's API; omit the upgrade name and level.
+                # Keep the Faction label, but remove perk names and level labels.
                 effect = ability or "Effect details unavailable"
-                effect_font = fit_font(d, effect, col_w - 56, 45, True, 27)
-                d.text((x + 28, y + 22), effect, font=effect_font, fill=GOLD)
+                effect = effect.removeprefix("Faction:").strip()
+                label_font = font(27, True)
+                effect_font = font(31, True)
+                d.text((x + 28, y + 13), "FACTION:", font=label_font, fill=PURPLE)
+                effect_lines = wrap_text(d, effect, effect_font, col_w - 56)
+                for line_index, line in enumerate(effect_lines[:2]):
+                    d.text((x + 28, y + 49 + line_index * 37),
+                           line, font=effect_font, fill=GOLD)
 
                 d.line((x + 28, y + row_h - 5, x + col_w - 28,
                         y + row_h - 5), fill=(181, 139, 209, 105), width=2)
