@@ -195,23 +195,20 @@ def draw_image(sections, state, details):
         for col in laid_out_columns
     ]
     header_h = 480
-    footer_h = 150
-    height = header_h + max(col_heights, default=0) + footer_h + 30
+    footer_h = 0
+    height = header_h + max(col_heights, default=0) + 30
 
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
     # Header identity and status.
-    d.rounded_rectangle((margin, 48, margin + 125, 62), radius=7, fill=GOLD)
-    d.rounded_rectangle((width - margin - 125, 48, width - margin, 62),
-                        radius=7, fill=PURPLE)
-    d.text((width // 2, 55), "KUSHINDO", font=font(126, True),
+    d.text((width // 2, 55), "KUSHINDO", font=font(150, True),
            fill=GOLD, anchor="ma")
     d.text((width // 2, 205), "EMPTY HEART  •  CLEAR MIND  •  BOUNDLESS SPIRIT",
-           font=font(29, True), fill=PURPLE, anchor="ma")
+           font=font(40, True), fill=PURPLE, anchor="ma")
 
     mode_text = f"{state.upper()} MODE"
-    mode_font = font(45, True)
+    mode_font = font(52, True)
     mode_box = d.textbbox((0, 0), mode_text, font=mode_font)
     mode_w = mode_box[2] - mode_box[0] + 72
     mode_color = GOLD if state == "war" else PURPLE
@@ -227,7 +224,7 @@ def draw_image(sections, state, details):
 
     info = [details[k] for k in ("respect", "rank") if details.get(k)]
     if info:
-        d.text((width // 2, 385), "   •   ".join(info), font=font(35, True),
+        d.text((width // 2, 385), "   •   ".join(info), font=font(42, True),
                fill=GOLD, anchor="ma")
     d.line((margin, header_h - 12, width - margin, header_h - 12),
            fill=LINE, width=3)
@@ -270,15 +267,6 @@ def draw_image(sections, state, details):
                 y += row_height
 
             y = panel_top + panel_height + section_gap
-
-    footer_y = height - 92
-    d.line((margin, footer_y - 28, width - margin, footer_y - 28),
-           fill=LINE, width=2)
-    d.text((margin, footer_y), "KUSHINDO  /  LIVE FACTION UPGRADES",
-           font=font(25, True), fill=MUTED)
-    stamp = datetime.now(timezone.utc).strftime("UPDATED  %Y-%m-%d  %H:%M UTC")
-    d.text((width - margin, footer_y), stamp, font=font(25, True),
-           fill=GOLD, anchor="ra")
 
     # Write atomically and verify transparency before replacing the last good image.
     temp_output = OUTPUT + ".tmp.png"
