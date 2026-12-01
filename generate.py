@@ -149,12 +149,25 @@ def draw_image(sections, state, details):
     width = 1800
     margin = 105
     gap = 110
-    col_w = (width - 2 * margin - gap) // 2
+    two_col_w = (width - 2 * margin - gap) // 2
+    # Keep the 50px effect font. If any effect is too wide for a half-width
+    # panel, switch to full-width panels instead of shrinking the text.
+    measure = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    needs_full_width = any(
+        measure.textbbox((0, 0), " ".join(
+            (ability or "Effect details unavailable")
+            .replace("\\r", " ").replace("\\n", " ").split()
+        ).removeprefix("Faction:").strip(), font=font(50, True))[2] > two_col_w - 56
+        for _, entries in sections for _, ability in entries
+    )
+    columns = [sections, []] if needs_full_width else split_columns(sections)
+    col_count = 1 if needs_full_width else 2
+    col_gap = 0 if col_count == 1 else gap
+    col_w = (width - 2 * margin - col_gap) // col_count
     row_h = 132
     heading_h = 126
     section_gap = 42
     panel_pad = 24
-    columns = split_columns(sections)
     col_heights = [
         sum(heading_h + len(entries) * row_h + section_gap + panel_pad * 2
             for _, entries in col)
@@ -201,7 +214,7 @@ def draw_image(sections, state, details):
            fill=(215, 180, 90, 105), width=2)
 
     for col_index, column in enumerate(columns):
-        x = margin if col_index == 0 else margin + col_w + gap
+        x = margin if col_count == 1 or col_index == 0 else margin + col_w + gap
         y = header_h + 22
         for title, entries in column:
             panel_top = y
@@ -221,7 +234,7 @@ def draw_image(sections, state, details):
             for name, ability in entries:
                 # Display only the perk effect; omit faction prefix, perk name and level.
                 effect = ability or "Effect details unavailable"
-                effect = " ".join(effect.replace("\\r", " ").replace("\\n", " ").split())
+                effect = " ".join(effect.replace("\r", " ").replace("\n", " ").split())
                 effect = effect.removeprefix("Faction:").strip()
                 effect_font = font(50, True)  # Uniform size: never shrink individual perk effects.
                 d.text(
