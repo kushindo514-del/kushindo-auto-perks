@@ -120,13 +120,12 @@ def split_columns(sections):
     return columns
 
 
-def fit_font(draw, text, max_width, start_size, bold=True, min_size=25):
-    size = start_size
-    while size > min_size:
+def fit_font(draw, text, max_width, start_size, bold=True, min_size=14):
+    # Keep shrinking until the complete single-line string fits the available width.
+    for size in range(start_size, min_size - 1, -1):
         f = font(size, bold)
         if draw.textbbox((0, 0), text, font=f)[2] <= max_width:
             return f
-        size -= 1
     return font(min_size, bold)
 
 
@@ -222,8 +221,9 @@ def draw_image(sections, state, details):
             for name, ability in entries:
                 # Display only the perk effect; omit faction prefix, perk name and level.
                 effect = ability or "Effect details unavailable"
+                effect = " ".join(effect.replace("\\r", " ").replace("\\n", " ").split())
                 effect = effect.removeprefix("Faction:").strip()
-                effect_font = fit_font(d, effect, col_w - 56, 50, True, 25)
+                effect_font = fit_font(d, effect, col_w - 56, 50, True, 14)
                 d.text(
                     (x + col_w // 2, y + row_h // 2),
                     effect,
