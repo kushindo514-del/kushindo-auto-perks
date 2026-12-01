@@ -223,17 +223,13 @@ def draw_image(sections, state, details):
                 # Display only the perk effect; omit faction prefix, perk name and level.
                 effect = ability or "Effect details unavailable"
                 effect = effect.removeprefix("Faction:").strip()
-                effect_font = font(42, True)
-                effect_lines = wrap_text(d, effect, effect_font, col_w - 56)
-                effect_block = "\n".join(effect_lines[:2])
-                d.multiline_text(
+                effect_font = fit_font(d, effect, col_w - 56, 50, True, 25)
+                d.text(
                     (x + col_w // 2, y + row_h // 2),
-                    effect_block,
+                    effect,
                     font=effect_font,
                     fill=WHITE,
                     anchor="mm",
-                    align="center",
-                    spacing=2,
                 )
 
                 d.line((x + 28, y + row_h - 5, x + col_w - 28,
