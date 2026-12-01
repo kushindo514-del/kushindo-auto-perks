@@ -136,7 +136,7 @@ def draw_image(sections, state, details):
     margin = 105
     gap = 110
     col_w = (width - 2 * margin - gap) // 2
-    row_h = 154
+    row_h = 112
     heading_h = 126
     section_gap = 42
     panel_pad = 24
@@ -205,14 +205,10 @@ def draw_image(sections, state, details):
             y += heading_h
 
             for name, ability in entries:
-                name_font = fit_font(d, name, col_w - 56, 47, True, 34)
-                d.text((x + 28, y + 12), name, font=name_font, fill=WHITE)
-
-                # Torn's API supplies the effect text in the upgrade "ability" field.
-                # Display that actual effect (including its numeric percentages), not the level.
+                # Show only the actual effect from Torn's API; omit the upgrade name and level.
                 effect = ability or "Effect details unavailable"
-                effect_font = fit_font(d, effect, col_w - 56, 31, True, 22)
-                d.text((x + 28, y + 76), effect, font=effect_font, fill=GOLD)
+                effect_font = fit_font(d, effect, col_w - 56, 45, True, 27)
+                d.text((x + 28, y + 22), effect, font=effect_font, fill=GOLD)
 
                 d.line((x + 28, y + row_h - 5, x + col_w - 28,
                         y + row_h - 5), fill=(181, 139, 209, 105), width=2)
