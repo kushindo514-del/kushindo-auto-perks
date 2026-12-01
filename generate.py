@@ -150,28 +150,49 @@ def draw_image(sections, state, details):
     margin = 105
     gap = 110
     two_col_w = (width - 2 * margin - gap) // 2
-    # Keep the 50px effect font. If any effect is too wide for a half-width
-    # panel, switch to full-width panels instead of shrinking the text.
+    # Keep effects at a uniform 50px. Use full-width panels when needed;
+    # wrap long effects and grow each row so no text escapes its container.
     measure = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    effect_font = font(50, True)
+
+    def clean_effect(ability):
+        effect = ability or "Effect details unavailable"
+        effect = " ".join(effect.replace("\r", " ").replace("\n", " ").split())
+        return effect.removeprefix("Faction:").strip()
+
     needs_full_width = any(
-        measure.textbbox((0, 0), " ".join(
-            (ability or "Effect details unavailable")
-            .replace("\\r", " ").replace("\\n", " ").split()
-        ).removeprefix("Faction:").strip(), font=font(50, True))[2] > two_col_w - 56
+        measure.textbbox((0, 0), clean_effect(ability), font=effect_font)[2] > two_col_w - 56
         for _, entries in sections for _, ability in entries
     )
     columns = [sections, []] if needs_full_width else split_columns(sections)
     col_count = 1 if needs_full_width else 2
     col_gap = 0 if col_count == 1 else gap
     col_w = (width - 2 * margin - col_gap) // col_count
-    row_h = 132
     heading_h = 126
     section_gap = 42
     panel_pad = 24
+    row_min_h = 132
+    line_step = 62
+    text_width = col_w - 56
+
+    # Precompute wrapped lines and row heights for both sizing and drawing.
+    laid_out_columns = []
+    for column in columns:
+        laid_out = []
+        for title, entries in column:
+            rows = []
+            for _, ability in entries:
+                lines = wrap_text(measure, clean_effect(ability), effect_font, text_width)
+                row_height = max(row_min_h, len(lines) * line_step + 30)
+                rows.append((lines, row_height))
+            laid_out.append((title, entries, rows))
+        laid_out_columns.append(laid_out)
+
     col_heights = [
-        sum(heading_h + len(entries) * row_h + section_gap + panel_pad * 2
-            for _, entries in col)
-        for col in columns
+        sum(heading_h + sum(row_height for _, row_height in rows)
+            + section_gap + panel_pad * 2
+            for _, _, rows in col)
+        for col in laid_out_columns
     ]
     header_h = 480
     footer_h = 150
@@ -213,12 +234,12 @@ def draw_image(sections, state, details):
     d.line((margin + 190, header_h - 4, width - margin - 190, header_h - 4),
            fill=(215, 180, 90, 105), width=2)
 
-    for col_index, column in enumerate(columns):
+    for col_index, column in enumerate(laid_out_columns):
         x = margin if col_count == 1 or col_index == 0 else margin + col_w + gap
         y = header_h + 22
-        for title, entries in column:
+        for title, entries, rows in column:
             panel_top = y
-            panel_height = panel_pad * 2 + heading_h + len(entries) * row_h
+            panel_height = panel_pad * 2 + heading_h + sum(row_height for _, row_height in rows)
             d.rounded_rectangle(
                 (x, panel_top, x + col_w, panel_top + panel_height),
                 radius=22, outline=(181, 139, 209, 175), width=2
@@ -231,23 +252,22 @@ def draw_image(sections, state, details):
                    fill=LINE, width=2)
             y += heading_h
 
-            for name, ability in entries:
-                # Display only the perk effect; omit faction prefix, perk name and level.
-                effect = ability or "Effect details unavailable"
-                effect = " ".join(effect.replace("\r", " ").replace("\n", " ").split())
-                effect = effect.removeprefix("Faction:").strip()
-                effect_font = font(50, True)  # Uniform size: never shrink individual perk effects.
-                d.text(
-                    (x + col_w // 2, y + row_h // 2),
-                    effect,
-                    font=effect_font,
-                    fill=WHITE,
-                    anchor="mm",
-                )
+            for lines, row_height in rows:
+                # Center each line in the row; the row expands for wrapped effects.
+                text_block_height = len(lines) * line_step
+                first_line_y = y + (row_height - text_block_height) // 2 + line_step // 2
+                for line_index, line in enumerate(lines):
+                    d.text(
+                        (x + col_w // 2, first_line_y + line_index * line_step),
+                        line,
+                        font=effect_font,
+                        fill=WHITE,
+                        anchor="mm",
+                    )
 
-                d.line((x + 28, y + row_h - 5, x + col_w - 28,
-                        y + row_h - 5), fill=(181, 139, 209, 105), width=2)
-                y += row_h
+                d.line((x + 28, y + row_height - 5, x + col_w - 28,
+                        y + row_height - 5), fill=(181, 139, 209, 105), width=2)
+                y += row_height
 
             y = panel_top + panel_height + section_gap
 
